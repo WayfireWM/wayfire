@@ -2,11 +2,7 @@
 #define ANIMATION_FIRE_PARTICLE_HPP
 
 #include <wayfire/opengl.hpp>
-#ifdef WF_USE_CONFIG_H
-    #include <config.h>
-#else
-    #include <wayfire/config.h>
-#endif
+#include <wayfire/build-config.hpp>
 #include <functional>
 #include <atomic>
 #include <vector>
