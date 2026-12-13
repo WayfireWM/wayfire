@@ -21,11 +21,7 @@
 
 #include <wayfire/output.hpp>
 #include <wayfire/opengl.hpp>
-#ifdef WF_USE_CONFIG_H
-    #include <config.h>
-#else
-    #include <wayfire/config.h>
-#endif
+#include <wayfire/build-config.hpp>
 #include <wayfire/core.hpp>
 #include <wayfire/view-transform.hpp>
 #include <wayfire/signal-definitions.hpp>
