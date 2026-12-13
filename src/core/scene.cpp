@@ -265,14 +265,28 @@ wf::geometry_t node_t::get_children_bounding_box() const
     double max_x = std::numeric_limits<double>::lowest();
     double max_y = std::numeric_limits<double>::lowest();
 
+    bool has_box = false;
+
     for (auto& ch : children)
     {
         auto bbox = ch->get_bounding_box();
+
+        if ((bbox.width <= 0) || (bbox.height <= 0))
+        {
+            continue;
+        }
+
+        has_box = true;
 
         min_x = std::min(min_x, bbox.x);
         min_y = std::min(min_y, bbox.y);
         max_x = std::max(max_x, bbox.x + bbox.width);
         max_y = std::max(max_y, bbox.y + bbox.height);
+    }
+
+    if (!has_box)
+    {
+        return {0, 0, 0, 0};
     }
 
     return {min_x, min_y, max_x - min_x, max_y - min_y};
