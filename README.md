@@ -167,6 +167,12 @@ programs.wayfire = {
 };
 ```
 
+###### openSUSE
+
+``` sh
+zypper install wayfire
+```
+
 ###### Ubuntu/Debian 13
 
 ```
