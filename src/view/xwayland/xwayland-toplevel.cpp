@@ -108,8 +108,8 @@ void wf::xw::xwayland_toplevel_t::request_native_size()
 
     if ((xw->size_hints->base_width > 0) && (xw->size_hints->base_height > 0))
     {
-        this->pending().geometry.width  = std::min(1, int(xw->size_hints->base_width / output_scale));
-        this->pending().geometry.height = std::min(1, int(xw->size_hints->base_height / output_scale));
+        this->pending().geometry.width  = int(xw->size_hints->base_width / output_scale);
+        this->pending().geometry.height = int(xw->size_hints->base_height / output_scale);
         wf::get_core().tx_manager->schedule_object(this->shared_from_this());
     }
 }
