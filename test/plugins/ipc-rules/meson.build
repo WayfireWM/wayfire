@@ -1,6 +1,9 @@
 ipc_rules_plugin_test = executable(
     'ipc-rules-plugin-test',
     'ipc-rules-plugin-test.cpp',
+    # ipc-rules reads wf::version::*, which the wayfire executable defines.
+    git_commit_info,
+    git_branch_info,
     '../../support/headless-core-harness.cpp',
     '../../support/ipc-client.cpp',
     dependencies: [doctest, libwayfire],
