@@ -23,7 +23,8 @@ jobs:
         image: archlinux:latest
     steps:
     - run: pacman --noconfirm --noprogressbar -Syyu
-    - run: pacman --noconfirm --noprogressbar -Sy git clang lld libc++ pkgconf cmake meson ninja wayland wayland-protocols libinput libxkbcommon pixman glm libdrm libglvnd cairo pango systemd scdoc base-devel seatd hwdata libdisplay-info openmp doctest yyjson
+    - run: pacman --noconfirm --noprogressbar -Sy git clang lld libc++ pkgconf cmake meson ninja wayland wayland-protocols libevdev libxkbcommon pixman glm libdrm libglvnd cairo pango systemd scdoc base-devel seatd hwdata libdisplay-info openmp doctest yyjson
+    - run: git clone https://gitlab.freedesktop.org/libinput/libinput && cd libinput && git checkout 1.32.0 && meson setup build -Dlibwacom=false -Dmtdev=false -Ddebug-gui=false --prefix=/usr && ninja -C build && ninja -C build install && cd .. && rm -rf libinput
 
       # Build Wayfire
     - uses: actions/checkout@v1
