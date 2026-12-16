@@ -28,8 +28,9 @@ jobs:
       # Build Wayfire
     - uses: actions/checkout@v1
     - run: git config --global --add safe.directory /__w/wayfire/wayfire
+    - run: git config --global --add safe.directory /__w/wayfire/wayfire/subprojects/wlroots
     - run: git submodule sync --recursive && git submodule update --init --force --recursive
-    - run: (cd subprojects/wlroots && env CC=clang CXX=clang++ CXXFLAGS="-stdlib=libc++" LDFLAGS="-fuse-ld=lld -stdlib=libc++" meson build --prefix=/usr && ninja -C build install)
+    - run: (cd subprojects/wlroots && git remote add bl4ckb0ne https://gitlab.freedesktop.org/bl4ckb0ne/wlroots && git fetch bl4ckb0ne && git checkout backport-0.20.4 && env CC=clang CXX=clang++ CXXFLAGS="-stdlib=libc++" LDFLAGS="-fuse-ld=lld -stdlib=libc++" meson build --prefix=/usr && ninja -C build install)
     - run: env CC=clang CXX=clang++ CXXFLAGS="-stdlib=libc++" LDFLAGS="-fuse-ld=lld -stdlib=libc++" meson build -Db_pch=true -Dcustom_pch=true -Duse_system_wlroots=enabled --unity on
     - run: ninja -v -Cbuild
     - run: ninja -v -Cbuild test
