@@ -309,10 +309,10 @@ class scale_title_filter : public wf::per_output_plugin_instance_t
         auto damage = max(surface_size, overlay_size);
 
         output->render->damage(wf::geometry_t{
-            dim.width / 2.0 - (damage.width / output_scale / 2.0),
-            dim.height / 2.0 - (damage.height / output_scale / 2.0),
-            damage.width / output_scale,
-            damage.height / output_scale
+            (double)((int)(dim.width / 2.0) - (int)(damage.width / output_scale / 2.0)),
+            (double)((int)(dim.height / 2.0) - (int)(damage.height / output_scale / 2.0)),
+            (double)(int)(damage.width / output_scale),
+            (double)(int)(damage.height / output_scale)
         });
 
         overlay_size = surface_size;
@@ -336,15 +336,15 @@ class scale_title_filter : public wf::per_output_plugin_instance_t
         }
 
         wf::geometry_t geometry{
-            (double)(dim.width / 2 - (int)(overlay_size.width / output_scale / 2)),
-            (double)(dim.height / 2 - (int)(overlay_size.height / output_scale / 2)),
+            (double)((int)(dim.width / 2) - (int)(overlay_size.width / output_scale / 2)),
+            (double)((int)(dim.height / 2) - (int)(overlay_size.height / output_scale / 2)),
             (double)(int)(overlay_size.width / output_scale),
             (double)(int)(overlay_size.height / output_scale)
         };
 
         tex->set_source_box(wlr_fbox{
-            filter_overlay.get_size().width / 2.0 - overlay_size.width / 2.0,
-            filter_overlay.get_size().height / 2.0 - overlay_size.height / 2.0,
+            (double)((filter_overlay.get_size().width - overlay_size.width) / 2),
+            (double)((filter_overlay.get_size().height - overlay_size.height) / 2),
             overlay_size.width * 1.0,
             overlay_size.height * 1.0,
         });
