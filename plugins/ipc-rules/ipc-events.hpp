@@ -24,6 +24,7 @@ class ipc_rules_events_methods_t : public wf::per_output_tracker_mixin_t<>
     {
         method_repository->register_method("window-rules/events/watch", on_client_watch);
         method_repository->register_method("window-rules/unblock-map", on_client_unblock_map);
+        method_repository->register_method("window-rules/list-events", list_events);
         method_repository->connect(&on_client_disconnected);
         method_repository->connect(&on_custom_event);
 
@@ -40,6 +41,7 @@ class ipc_rules_events_methods_t : public wf::per_output_tracker_mixin_t<>
     {
         method_repository->unregister_method("window-rules/events/watch");
         method_repository->unregister_method("window-rules/unblock-map");
+        method_repository->unregister_method("window-rules/list-events");
         fini_output_tracking();
     }
 
@@ -610,6 +612,19 @@ class ipc_rules_events_methods_t : public wf::per_output_tracker_mixin_t<>
         auto delay_obj = view->get_data<ipc_delay_custom_data_t>()->delay_obj;
         delay_obj->reduce_delay();
         return wf::ipc::json_ok();
+    };
+
+    // Built-in events only: custom events (names ending in '#') are not known in advance.
+    wf::ipc::method_callback list_events = [=] (wf::json_t)
+    {
+        wf::json_t response;
+        response["events"] = wf::json_t::array();
+        for (auto& [event, _] : signal_map)
+        {
+            response["events"].append(event);
+        }
+
+        return response;
     };
 };
 }
