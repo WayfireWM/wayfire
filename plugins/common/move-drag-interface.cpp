@@ -226,9 +226,21 @@ class dragged_view_node_t : public wf::scene::node_t
             };
 
             this->shown_on = shown_on;
+            // Only report enter/leave/preferred_scale for the dragged view's own output.
+            // Because dragged_view_node_t lives on the global root scene, passing shown_on
+            // unconditionally sends a spurious wl_surface.enter + preferred_scale from other
+            // outputs (e.g. a 1.8x laptop panel while dragging solely on a 1.0x monitor),
+            // causing apps like Chromium/Brave to switch DPR and re-layout mid-drag.
+            wf::output_t *owner_output = nullptr;
+            if (!self->views.empty() && self->views.front().view)
+            {
+                owner_output = self->views.front().view->get_output();
+            }
+
+            wf::output_t *visible_for_child = (shown_on == owner_output) ? shown_on : nullptr;
             this->children_manager = std::make_unique<wf::scene::render_instance_manager_t>(all_rendered,
                 push_damage_child,
-                shown_on);
+                visible_for_child);
 
             const int BIG_NUMBER = 1e5;
             wf::regionf_t big_region{wf::geometry_t{(double)-BIG_NUMBER, (double)-BIG_NUMBER,
