@@ -914,17 +914,29 @@ void wf::render_pass_t::add_texture(const std::shared_ptr<wf::texture_t>& textur
     opts.alpha   = &alpha;
     opts.blend_mode = WLR_RENDER_BLEND_MODE_PREMULTIPLIED;
 
-    // use GL_NEAREST for integer scale.
-    // GL_NEAREST makes scaled text blocky instead of blurry, which looks better
-    // but only for integer scale.
-    const auto preferred_filter = adjusted_target.is_integer_scale() ?
-        WLR_SCALE_FILTER_NEAREST : WLR_SCALE_FILTER_BILINEAR;
-    opts.filter_mode = texture->get_filter_mode().value_or(preferred_filter);
-    opts.transform   = wlr_output_transform_compose(wlr_output_transform_invert(texture->get_transform()),
+    opts.transform = wlr_output_transform_compose(wlr_output_transform_invert(texture->get_transform()),
         adjusted_target.wl_transform);
     opts.clip    = fb_damage.to_pixman();
     opts.src_box = texture->get_source_box().value_or(wlr_fbox{0, 0, 0, 0});
     opts.dst_box = adjusted_target.framebuffer_texture_dst_box_from_geometry_box(geometry);
+
+    // Use GL_NEAREST / VK_FILTER_NEAREST on integer-scale targets only when source
+    // texture pixels map 1:1 to destination framebuffer pixels. Otherwise (e.g.
+    // dragging a 1.8x HiDPI buffer onto a 1.0x monitor), nearest-neighbor drops/doubles
+    // rows and columns, garbling text and images — use bilinear filtering instead.
+    double eff_src_w = opts.src_box.width > 0 ? opts.src_box.width : opts.texture->width;
+    double eff_src_h = opts.src_box.height > 0 ? opts.src_box.height : opts.texture->height;
+    if (opts.transform & WL_OUTPUT_TRANSFORM_90)
+    {
+        std::swap(eff_src_w, eff_src_h);
+    }
+
+    const bool is_exact_pixel_match =
+        (std::abs(eff_src_w - opts.dst_box.width) < 0.01) &&
+        (std::abs(eff_src_h - opts.dst_box.height) < 0.01);
+    const auto preferred_filter = (adjusted_target.is_integer_scale() && is_exact_pixel_match) ?
+        WLR_SCALE_FILTER_NEAREST : WLR_SCALE_FILTER_BILINEAR;
+    opts.filter_mode = texture->get_filter_mode().value_or(preferred_filter);
 
     const auto& wait_point = texture->get_wait_timeline();
     opts.wait_timeline = wait_point.timeline;
