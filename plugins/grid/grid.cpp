@@ -158,8 +158,7 @@ class wayfire_grid : public wf::plugin_interface_t, public wf::per_output_tracke
                 slot.preview->set_target_geometry(slot.preview->get_target_geometry(), 0, true);
             } else
             {
-                auto input = ev->input;
-                slot.preview->set_target_geometry(wf::pointf_t{(double)input.x, (double)input.y}, 0, true);
+                slot.preview->fade_out();
             }
 
             slot.preview = nullptr;

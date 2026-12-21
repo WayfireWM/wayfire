@@ -536,8 +536,7 @@ class wayfire_move : public wf::per_output_plugin_instance_t,
 
         if (slot.preview)
         {
-            slot.preview->set_target_geometry(wf::pointf_t{(double)input.x, (double)input.y}, 0,
-                true);
+            slot.preview->fade_out();
             slot.preview = nullptr;
         }
 
