@@ -49,5 +49,5 @@ void main()
         discard;
     }
 
-    frag_color = texture(tex, uv_squeeze);
+    frag_color = texture(tex, vec2(uv_squeeze.x, 1.0 - uv_squeeze.y));
 }
