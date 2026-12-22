@@ -393,7 +393,8 @@ class squeezimize_transformer : public wf::scene::view_2d_transformer_t
             };
 
             std::optional<wf::gles_texture_t> src_tex;
-            wf::gles::run_in_context_if_gles([&] {
+            wf::gles::run_in_context_if_gles([&] 
+            {
                 src_tex = wf::gles_texture_t{this->get_texture(1.0)};
             });
             data.pass->custom_gles_subpass(data.target, [&]
