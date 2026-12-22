@@ -149,3 +149,53 @@ TEST_CASE("fractional-scale render stays pixel-aligned away from origin")
     CHECK(max_y - min_y + 1 == buffer_height);
     CHECK(mixed_pixels == 0);
 }
+
+TEST_CASE("output scale below 1 is sent through fractional-scale without aborting")
+{
+    wf::test::headless_core_harness_t harness;
+    auto *output = harness.output();
+    REQUIRE(output != nullptr);
+
+    auto config = wf::get_core().output_layout->get_current_configuration();
+    REQUIRE(config.count(output->handle) == 1);
+
+    config.at(output->handle).scale = 0.75;
+    REQUIRE(wf::get_core().output_layout->apply_configuration(config));
+
+    wf::test::wayland_xdg_client_t client{harness.socket_name()};
+    REQUIRE(harness.run_until([&]
+    {
+        client.dispatch_once();
+        return client.has_required_globals();
+    }));
+
+    std::vector<wayfire_view> mapped;
+    wf::signal::connection_t<wf::view_mapped_signal> on_map = [&] (wf::view_mapped_signal *ev)
+    {
+        mapped.push_back(ev->view);
+    };
+    wf::get_core().connect(&on_map);
+
+    client.create_toplevel("scale below one", "org.wayfire.ScaleBelowOne");
+    REQUIRE(harness.run_until([&]
+    {
+        client.dispatch_once();
+        return client.has_pending_configure();
+    }));
+
+    client.attach_and_commit(200, 120);
+    REQUIRE(harness.run_until([&] () { return mapped.size() == 1; }));
+
+    auto view = wf::toplevel_cast(mapped.front());
+    REQUIRE(view != nullptr);
+    REQUIRE(view->get_output() == output);
+
+    REQUIRE(harness.run_until([&]
+    {
+        client.dispatch_once();
+        return client.last_fractional_scale().has_value();
+    }));
+
+    // The fractional-scale protocol sends the scale in 1/120 units.
+    CHECK(client.last_fractional_scale().value() == 90);
+}
