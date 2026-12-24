@@ -90,6 +90,13 @@ class wayfire_fast_switcher : public wf::per_output_plugin_instance_t, public wf
             return;
         }
 
+        /*
+         * The view may still exist after disappearing from the switcher (for
+         * example, it was minimized or unmapped, but not destroyed). Restore
+         * its alpha, otherwise it stays translucent once it is shown again.
+         */
+        ev->view->get_transformed_node()->rem_transformer(transformer_name);
+
         views.erase(views.begin() + i);
 
         if (views.empty())
