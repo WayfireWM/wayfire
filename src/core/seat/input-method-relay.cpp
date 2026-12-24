@@ -329,11 +329,11 @@ void wf::input_method_relay::set_focus(wlr_surface *surface)
 {
     for (auto & text_input : text_inputs)
     {
-        if (!text_input->input->current_enabled)
-        {
-            continue;
-        }
-
+        // Do not skip text inputs that are not enabled yet: the client can
+        // only send `enable` after it receives `enter`, so `enter` must be
+        // sent on focus change regardless of the current enable state.
+        // Otherwise a client that creates its text input before the surface
+        // gains focus never receives `enter` and never calls `enable`.
         if (text_input->pending_focused_surface != nullptr)
         {
             assert(text_input->input->focused_surface == nullptr);
