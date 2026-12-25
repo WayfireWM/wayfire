@@ -198,6 +198,8 @@ class dragged_view_node_t : public wf::scene::node_t
         wf::output_t *shown_on = nullptr;
         std::weak_ptr<dragged_view_node_t> self;
         std::unique_ptr<wf::scene::render_instance_manager_t> children_manager;
+        bool overlaps_output = false;
+        wf::wl_idle_call idle_update_output;
 
         wf::signal::connection_t<scene::node_damage_signal> on_node_damage =
             [=] (scene::node_damage_signal *data)
@@ -205,15 +207,16 @@ class dragged_view_node_t : public wf::scene::node_t
             push_damage(data->region);
         };
 
-      public:
-        dragged_view_render_instance_t(std::shared_ptr<dragged_view_node_t> self,
-            wf::scene::damage_callback push_damage, wf::output_t *shown_on)
+        bool bbox_overlaps_output(const wf::geometry_t& bbox) const
         {
-            this->self = self;
-            this->push_damage = push_damage;
+            return shown_on && (bbox.width > 0) && (bbox.height > 0) &&
+                   (bbox & shown_on->get_layout_geometry());
+        }
 
+        void rebuild_children_manager(const std::shared_ptr<dragged_view_node_t>& node, bool visible)
+        {
             std::vector<wf::scene::node_ptr> all_rendered;
-            for (auto& view : self->views)
+            for (auto& view : node->views)
             {
                 all_rendered.push_back(view.view->get_transformed_node());
             }
@@ -221,32 +224,55 @@ class dragged_view_node_t : public wf::scene::node_t
             auto push_damage_child = [=] (wf::regionf_t child_damage)
             {
                 push_damage(last_bbox);
-                last_bbox = this->self.lock()->get_bounding_box();
-                push_damage(last_bbox);
+                if (auto s = this->self.lock())
+                {
+                    last_bbox = s->get_bounding_box();
+                    push_damage(last_bbox);
+
+                    // Defer rebuilding children_manager to idle so we never destroy it
+                    // from inside its own child damage callback.
+                    const bool now_overlaps = bbox_overlaps_output(last_bbox);
+                    if (now_overlaps != this->overlaps_output)
+                    {
+                        idle_update_output.run_once([=] ()
+                        {
+                            if (auto locked = this->self.lock();locked && !locked->views.empty())
+                            {
+                                const bool current_overlap =
+                                    bbox_overlaps_output(locked->get_bounding_box());
+                                if (current_overlap != this->overlaps_output)
+                                {
+                                    rebuild_children_manager(locked, current_overlap);
+                                }
+                            }
+                        });
+                    }
+                }
             };
 
-            this->shown_on = shown_on;
-            // Only report enter/leave/preferred_scale for the dragged view's own output.
-            // Because dragged_view_node_t lives on the global root scene, passing shown_on
-            // unconditionally sends a spurious wl_surface.enter + preferred_scale from other
-            // outputs (e.g. a 1.8x laptop panel while dragging solely on a 1.0x monitor),
-            // causing apps like Chromium/Brave to switch DPR and re-layout mid-drag.
-            wf::output_t *owner_output = nullptr;
-            if (!self->views.empty() && self->views.front().view)
-            {
-                owner_output = self->views.front().view->get_output();
-            }
-
-            wf::output_t *visible_for_child = (shown_on == owner_output) ? shown_on : nullptr;
+            this->overlaps_output = visible;
+            wf::output_t *visible_for_child = visible ? shown_on : nullptr;
             this->children_manager = std::make_unique<wf::scene::render_instance_manager_t>(all_rendered,
                 push_damage_child,
                 visible_for_child);
 
-            const int BIG_NUMBER = 1e5;
-            wf::regionf_t big_region{wf::geometry_t{(double)-BIG_NUMBER, (double)-BIG_NUMBER,
-                    2.0 * BIG_NUMBER,
-                    2.0 * BIG_NUMBER}};
-            children_manager->set_visibility_region(big_region);
+            if (visible_for_child)
+            {
+                children_manager->set_visibility_region(shown_on->get_layout_geometry());
+            }
+        }
+
+      public:
+        dragged_view_render_instance_t(std::shared_ptr<dragged_view_node_t> self,
+            wf::scene::damage_callback push_damage, wf::output_t *shown_on)
+        {
+            this->self = self;
+            this->push_damage = push_damage;
+            this->shown_on    = shown_on;
+            this->last_bbox   = self->get_bounding_box();
+
+            // Only report enter/leave/preferred_scale for outputs the dragged view actually overlaps.
+            rebuild_children_manager(self, bbox_overlaps_output(this->last_bbox));
         }
 
         void schedule_instructions(std::vector<scene::render_instruction_t>& instructions,
