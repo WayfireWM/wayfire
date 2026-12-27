@@ -237,12 +237,20 @@ void wf::cursor_t::set_cursor(
         }
     }
 
+    int hotspot_x = ev->hotspot_x;
+    int hotspot_y = ev->hotspot_y;
     if (ev->surface)
     {
         wf::xwayland_adjust_cursor(ev->surface);
+        if ((wl_resource_get_client(ev->surface->resource) == wf::xwayland_get_client()) &&
+            (ev->surface->current.scale > 1))
+        {
+            hotspot_x /= ev->surface->current.scale;
+            hotspot_y /= ev->surface->current.scale;
+        }
     }
 
-    wlr_cursor_set_surface(cursor, ev->surface, ev->hotspot_x, ev->hotspot_y);
+    wlr_cursor_set_surface(cursor, ev->surface, hotspot_x, hotspot_y);
 
     last_cursor_name.clear();
 }
