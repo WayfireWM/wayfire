@@ -6,6 +6,7 @@
 #include "wlr-surface-pointer-interaction.hpp"
 #include "wlr-surface-touch-interaction.cpp"
 #include "wayfire/output-layout.hpp"
+#include <algorithm>
 #include <glm/gtc/matrix_transform.hpp>
 #include <memory>
 #include <sstream>
@@ -649,8 +650,11 @@ void wf::scene::wlr_surface_node_t::update_pending_outputs()
 
     if (auto primary_output = guess_primary_output();primary_output && surface)
     {
-        wlr_fractional_scale_v1_notify_scale(surface, primary_output->get_scale());
-        wlr_surface_set_preferred_buffer_scale(surface, primary_output->get_scale());
+        const float scale = primary_output->get_scale();
+        wlr_fractional_scale_v1_notify_scale(surface, scale);
+        // wl_surface.preferred_buffer_scale is a positive integer, so scales below 1
+        // can only be expressed through the fractional-scale protocol.
+        wlr_surface_set_preferred_buffer_scale(surface, std::max(1, (int)scale));
         update_preferred_image_description();
     }
 
