@@ -34,6 +34,7 @@ class wayfire_move : public wf::per_output_plugin_instance_t,
     wf::option_wrapper_t<bool> enable_snap{"move/enable_snap"};
     wf::option_wrapper_t<bool> join_views{"move/join_views"};
     wf::option_wrapper_t<int> snap_threshold{"move/snap_threshold"};
+    wf::option_wrapper_t<int> snap_delay{"move/snap_delay"};
     wf::option_wrapper_t<int> quarter_snap_threshold{"move/quarter_snap_threshold"};
     wf::option_wrapper_t<int> workspace_switch_after{"move/workspace_switch_after"};
     wf::option_wrapper_t<wf::buttonbinding_t> activate_button{"move/activate"};
@@ -46,6 +47,10 @@ class wayfire_move : public wf::per_output_plugin_instance_t,
         std::shared_ptr<wf::preview_indication_t> preview;
         wf::grid::slot_t slot_id = wf::grid::SLOT_NONE;
     } slot;
+
+    wf::wl_timer<false> snap_timer;
+    wf::grid::slot_t pending_snap_slot = wf::grid::SLOT_NONE;
+    bool snap_ready = false;
 
     wf::wl_timer<false> workspace_switch_timer;
     wf::grid::slot_t workspace_switch_slot_id = wf::grid::SLOT_NONE;
@@ -111,7 +116,8 @@ class wayfire_move : public wf::per_output_plugin_instance_t,
                 wf::grid::grid_handle_move_signal grid_signal;
                 grid_signal.output    = output;
                 grid_signal.input     = input;
-                grid_signal.operation = wf::grid::MOVE_OP_DROP;
+                grid_signal.operation = ((snap_delay > 0) && !snap_ready) ?
+                    wf::grid::MOVE_OP_CLEAR_PREVIEW : wf::grid::MOVE_OP_DROP;
                 grid_signal.view = ev->main_view;
                 wf::get_core().emit(&grid_signal);
 
@@ -365,6 +371,7 @@ class wayfire_move : public wf::per_output_plugin_instance_t,
 
     void deactivate()
     {
+        reset_snap_delay();
         input_grab->ungrab_input();
         output->deactivate_plugin(&grab_interface);
     }
@@ -445,10 +452,59 @@ class wayfire_move : public wf::per_output_plugin_instance_t,
         });
     }
 
+    void reset_snap_delay()
+    {
+        snap_timer.disconnect();
+        pending_snap_slot = wf::grid::SLOT_NONE;
+        snap_ready = false;
+    }
+
+    bool update_snap_delay(wf::grid::slot_t candidate)
+    {
+        if ((snap_delay <= 0) || (candidate == wf::grid::SLOT_NONE))
+        {
+            reset_snap_delay();
+            return snap_delay <= 0;
+        }
+
+        if (candidate != pending_snap_slot)
+        {
+            reset_snap_delay();
+            pending_snap_slot = candidate;
+            snap_timer.set_timeout(snap_delay, [this] ()
+            {
+                auto input = get_input_coords();
+                if (!input_grab->is_grabbed() || !is_snap_enabled() ||
+                    !(output->get_relative_geometry() & input) ||
+                    (wf::grid::calc_slot(output, input, snap_threshold, quarter_snap_threshold) !=
+                     pending_snap_slot))
+                {
+                    reset_snap_delay();
+                    return;
+                }
+
+                snap_ready = true;
+                update_slot(wf::grid::MOVE_OP_UPDATE_PREVIEW);
+            });
+        }
+
+        return snap_ready;
+    }
+
     void update_slot(wf::grid::move_op_t operation)
     {
         auto input = get_input_coords();
         if (!is_snap_enabled() || !(output->get_relative_geometry() & input))
+        {
+            operation = wf::grid::MOVE_OP_CLEAR_PREVIEW;
+        }
+
+        // Workspace switching keeps its own delay, independent of the snap preview.
+        update_workspace_switch_timeout(input, operation == wf::grid::MOVE_OP_CLEAR_PREVIEW);
+
+        auto candidate = operation == wf::grid::MOVE_OP_CLEAR_PREVIEW ? wf::grid::SLOT_NONE :
+            wf::grid::calc_slot(output, input, snap_threshold, quarter_snap_threshold);
+        if (!update_snap_delay(candidate))
         {
             operation = wf::grid::MOVE_OP_CLEAR_PREVIEW;
         }
@@ -461,7 +517,6 @@ class wayfire_move : public wf::per_output_plugin_instance_t,
 
         if (grid_signal.carried_out)
         {
-            update_workspace_switch_timeout(input, !operation);
             return;
         }
 
@@ -481,8 +536,7 @@ class wayfire_move : public wf::per_output_plugin_instance_t,
 
         if (slot.preview)
         {
-            slot.preview->set_target_geometry(wf::pointf_t{(double)input.x, (double)input.y}, 0,
-                true);
+            slot.preview->fade_out();
             slot.preview = nullptr;
         }
 
@@ -497,8 +551,6 @@ class wayfire_move : public wf::per_output_plugin_instance_t,
                 slot.preview->set_target_geometry(slot_geometry, 1);
             }
         }
-
-        update_workspace_switch_timeout(input, !operation);
     }
 
     /* Returns the currently used input coordinates in global compositor space */
@@ -563,6 +615,7 @@ class wayfire_move : public wf::per_output_plugin_instance_t,
             input_pressed(WLR_BUTTON_RELEASED);
         }
 
+        reset_snap_delay();
         output->rem_binding(&activate_binding);
     }
 };

@@ -105,6 +105,13 @@ class preview_indication_t : public std::enable_shared_from_this<preview_indicat
             alpha, should_close);
     }
 
+    /** Fade out at the current animated geometry, then close the preview. */
+    void fade_out()
+    {
+        wf::geometry_t current = animation;
+        set_target_geometry(current, 0, true);
+    }
+
     wf::geometry_t get_target_geometry() const
     {
         return wf::geometry_t{

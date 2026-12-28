@@ -20,6 +20,12 @@
 			<_long>Sets the amount of pixels from the edge of the screen for which aero-snap gets triggered.</_long>
 			<default>10</default>
 		</option>
+		<option name="snap_delay" type="int">
+			<_short>Snap delay</_short>
+			<_long>Time in milliseconds the pointer must stay in the same snap region before showing the preview and allowing the window to snap on release. Leaving the region or moving to another output cancels the delay. Set to 0 for immediate snapping.</_long>
+			<default>0</default>
+			<min>0</min>
+		</option>
 		<option name="quarter_snap_threshold" type="int">
 			<_short>Quarter snap threshold</_short>
 			<_long>Sets the amount of pixels from the corner of the screen for which quarter aero-snap gets triggered. The mouse should still be within snap_threshold of at least one edge of the screen.</_long>
