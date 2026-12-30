@@ -914,17 +914,28 @@ void wf::render_pass_t::add_texture(const std::shared_ptr<wf::texture_t>& textur
     opts.alpha   = &alpha;
     opts.blend_mode = WLR_RENDER_BLEND_MODE_PREMULTIPLIED;
 
-    // use GL_NEAREST for integer scale.
-    // GL_NEAREST makes scaled text blocky instead of blurry, which looks better
-    // but only for integer scale.
-    const auto preferred_filter = adjusted_target.is_integer_scale() ?
-        WLR_SCALE_FILTER_NEAREST : WLR_SCALE_FILTER_BILINEAR;
-    opts.filter_mode = texture->get_filter_mode().value_or(preferred_filter);
-    opts.transform   = wlr_output_transform_compose(wlr_output_transform_invert(texture->get_transform()),
+    opts.transform = wlr_output_transform_compose(wlr_output_transform_invert(texture->get_transform()),
         adjusted_target.wl_transform);
     opts.clip    = fb_damage.to_pixman();
     opts.src_box = texture->get_source_box().value_or(wlr_fbox{0, 0, 0, 0});
     opts.dst_box = adjusted_target.framebuffer_texture_dst_box_from_geometry_box(geometry);
+
+    // Use NEAREST for 1:1 / exact integer upscaling, BILINEAR otherwise.
+    double eff_src_w = opts.src_box.width > 0 ? opts.src_box.width : opts.texture->width;
+    double eff_src_h = opts.src_box.height > 0 ? opts.src_box.height : opts.texture->height;
+    if (opts.transform & WL_OUTPUT_TRANSFORM_90)
+    {
+        std::swap(eff_src_w, eff_src_h);
+    }
+
+    const double fx = (eff_src_w > 0.0) ? std::round(opts.dst_box.width / eff_src_w) : 0.0;
+    const double fy = (eff_src_h > 0.0) ? std::round(opts.dst_box.height / eff_src_h) : 0.0;
+    const bool is_integer_upscale = (fx >= 1.0) && (fy >= 1.0) &&
+        (std::abs(opts.dst_box.width - eff_src_w * fx) < framebuffer_rounding_epsilon) &&
+        (std::abs(opts.dst_box.height - eff_src_h * fy) < framebuffer_rounding_epsilon);
+    const auto preferred_filter = is_integer_upscale ?
+        WLR_SCALE_FILTER_NEAREST : WLR_SCALE_FILTER_BILINEAR;
+    opts.filter_mode = texture->get_filter_mode().value_or(preferred_filter);
 
     const auto& wait_point = texture->get_wait_timeline();
     opts.wait_timeline = wait_point.timeline;
