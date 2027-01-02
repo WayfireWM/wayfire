@@ -38,44 +38,10 @@ class wayfire_window_rules_t : public wf::per_output_plugin_instance_t
     // transaction, so the rules for them are applied after they have been mapped.
     wf::signal::connection_t<wf::view_mapped_signal> on_view_mapped = [=] (wf::view_mapped_signal *ev)
     {
-        if (!toplevel_cast(ev->view))
-        {
-            apply("created", ev->view);
-            return;
-        }
+        apply("created", ev->view);
 
         // Allow rules to be applied again when the view is mapped next time.
         ev->view->erase_data(created_rules_applied);
-    };
-
-    // Created rule handler for toplevel views. The rules are applied when the map transaction of
-    // a view is scheduled, but before it is committed.
-    wf::signal::connection_t<wf::txn::new_transaction_signal> on_new_tx =
-        [=] (wf::txn::new_transaction_signal *ev)
-    {
-        for (const auto& obj : ev->tx->get_objects())
-        {
-            auto toplevel = std::dynamic_pointer_cast<wf::toplevel_t>(obj);
-            if (!toplevel || !map_pending(toplevel))
-            {
-                continue;
-            }
-
-            auto view = wf::find_view_for_toplevel(toplevel);
-            if (!view || (view->get_output() != output))
-            {
-                continue;
-            }
-
-            // Handler may be invoked several times before the view is mapped, apply the rules only once.
-            if (view->has_data(created_rules_applied))
-            {
-                continue;
-            }
-
-            view->store_data(std::make_unique<wf::custom_data_t>(), created_rules_applied);
-            apply("created", view);
-        }
     };
 
     bool map_pending(std::shared_ptr<wf::toplevel_t> toplevel)
@@ -125,7 +91,6 @@ void wayfire_window_rules_t::init()
     setup_rules_from_config();
 
     output->connect(&on_view_mapped);
-    wf::get_core().tx_manager->connect(&on_new_tx);
     output->connect(&_tiled);
     output->connect(&_minimized);
     output->connect(&_fullscreened);
